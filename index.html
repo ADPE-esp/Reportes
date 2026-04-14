@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reporte Cross-Sell · Análisis de Recompra por Categoría</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f0f13;
+    --surface: #17171e;
+    --surface2: #1e1e28;
+    --border: #2a2a38;
+    --accent: #c8a96e;
+    --accent2: #7b9cff;
+    --accent3: #6edfc8;
+    --text: #e8e6e0;
+    --muted: #7a7890;
+    --danger: #ff7b7b;
+    --success: #6edfc8;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:var(--bg); color:var(--text); font-family:'DM Sans', sans-serif; font-size:14px; min-height:100vh; }
+
+  /* HEADER */
+  header { padding:48px 48px 32px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:flex-end; }
+  .header-title h1 { font-family:'DM Serif Display', serif; font-size:36px; color:var(--accent); letter-spacing:-0.5px; }
+  .header-title p { color:var(--muted); margin-top:6px; font-size:13px; font-weight:300; }
+  .header-kpis { display:flex; gap:32px; }
+  .kpi { text-align:right; }
+  .kpi-val { font-family:'DM Serif Display', serif; font-size:32px; color:var(--text); }
+  .kpi-label { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:1px; margin-top:2px; }
+
+  /* NAV TABS */
+  nav { display:flex; gap:2px; padding:0 48px; background:var(--surface); border-bottom:1px solid var(--border); }
+  nav button { padding:14px 24px; background:none; border:none; color:var(--muted); font-family:'DM Sans', sans-serif; font-size:13px; font-weight:500; cursor:pointer; border-bottom:2px solid transparent; transition:all 0.2s; }
+  nav button.active { color:var(--accent); border-bottom-color:var(--accent); }
+  nav button:hover:not(.active) { color:var(--text); }
+
+  /* LAYOUT */
+  main { padding:40px 48px; max-width:1400px; margin:0 auto; }
+  .tab-panel { display:none; }
+  .tab-panel.active { display:block; }
+
+  /* SECTION TITLE */
+  .section-title { font-family:'DM Serif Display', serif; font-size:22px; color:var(--text); margin-bottom:6px; }
+  .section-sub { color:var(--muted); font-size:13px; margin-bottom:28px; }
+
+  /* GRID */
+  .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:24px; }
+  .grid-3 { display:grid; grid-template-columns:1fr 1fr 1fr; gap:20px; }
+
+  /* CARD */
+  .card { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:24px; }
+  .card-title { font-size:11px; text-transform:uppercase; letter-spacing:1.2px; color:var(--muted); margin-bottom:16px; }
+
+  /* PRIMERA COMPRA BARS */
+  .cat-bar-row { display:flex; align-items:center; gap:12px; margin-bottom:10px; cursor:pointer; padding:6px 8px; border-radius:6px; transition:background 0.15s; }
+  .cat-bar-row:hover { background:var(--surface2); }
+  .cat-bar-row.selected { background:var(--surface2); outline:1px solid var(--accent); }
+  .cat-name { width:140px; font-size:12px; color:var(--text); flex-shrink:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .bar-wrap { flex:1; height:10px; background:var(--surface2); border-radius:4px; overflow:hidden; }
+  .bar-fill { height:100%; border-radius:4px; transition:width 0.6s cubic-bezier(.4,0,.2,1); background:var(--accent2); }
+  .bar-fill.high { background:var(--accent); }
+  .bar-count { width:50px; text-align:right; font-size:12px; color:var(--muted); flex-shrink:0; }
+  .retention-badge { width:52px; text-align:right; font-size:11px; font-weight:600; flex-shrink:0; }
+
+  /* DETAIL PANEL */
+  .detail-panel { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:28px; min-height:300px; }
+  .detail-header { display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:24px; }
+  .detail-cat-name { font-family:'DM Serif Display', serif; font-size:26px; color:var(--accent); }
+  .detail-stats { display:flex; gap:24px; }
+  .detail-stat { text-align:center; }
+  .detail-stat-val { font-family:'DM Serif Display', serif; font-size:22px; color:var(--text); }
+  .detail-stat-label { font-size:10px; text-transform:uppercase; letter-spacing:1px; color:var(--muted); margin-top:2px; }
+
+  /* SEGUNDA CATEGORIA FLOWS */
+  .flow-item { display:flex; align-items:center; gap:12px; margin-bottom:12px; }
+  .flow-rank { width:20px; font-size:11px; color:var(--muted); text-align:center; flex-shrink:0; }
+  .flow-name { width:160px; font-size:13px; color:var(--text); flex-shrink:0; }
+  .flow-bar-wrap { flex:1; height:8px; background:var(--surface2); border-radius:4px; overflow:hidden; }
+  .flow-bar { height:100%; border-radius:4px; background:var(--accent3); transition:width 0.5s ease; }
+  .flow-clients { width:45px; text-align:right; font-size:12px; color:var(--muted); flex-shrink:0; }
+  .flow-days { width:65px; text-align:right; font-size:11px; flex-shrink:0; padding:2px 8px; border-radius:10px; }
+  .days-fast { background:rgba(110,223,200,0.15); color:var(--accent3); }
+  .days-mid { background:rgba(123,156,255,0.15); color:var(--accent2); }
+  .days-slow { background:rgba(255,123,123,0.15); color:var(--danger); }
+
+  /* RETENTION TAB */
+  .retention-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(220px, 1fr)); gap:16px; }
+  .ret-card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:20px; }
+  .ret-card-name { font-size:13px; font-weight:500; margin-bottom:14px; }
+  .ret-ring-wrap { display:flex; align-items:center; gap:14px; }
+  .ret-ring { position:relative; width:56px; height:56px; flex-shrink:0; }
+  .ret-ring svg { transform:rotate(-90deg); }
+  .ret-pct-text { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); font-size:12px; font-weight:600; }
+  .ret-details { font-size:11px; color:var(--muted); line-height:1.8; }
+  .ret-details span { color:var(--text); font-weight:500; }
+
+  /* SIZES TAB */
+  .sizes-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(260px, 1fr)); gap:20px; }
+  .size-card { background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:20px; }
+  .size-card-title { font-size:12px; font-weight:600; color:var(--text); margin-bottom:14px; text-transform:uppercase; letter-spacing:0.8px; }
+  .size-row { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
+  .size-talla { width:44px; font-size:12px; color:var(--accent); font-weight:600; flex-shrink:0; }
+  .size-bar-wrap { flex:1; height:8px; background:var(--surface2); border-radius:3px; overflow:hidden; }
+  .size-bar { height:100%; border-radius:3px; }
+  .size-pct { width:38px; text-align:right; font-size:11px; color:var(--muted); flex-shrink:0; }
+
+  /* SEGMENT PILLS */
+  .seg-pill { display:inline-block; padding:2px 8px; border-radius:10px; font-size:10px; font-weight:600; text-transform:uppercase; letter-spacing:0.5px; margin-top:4px; }
+  .seg-rapido { background:rgba(110,223,200,0.15); color:var(--accent3); }
+  .seg-medio { background:rgba(200,169,110,0.15); color:var(--accent); }
+  .seg-tardio { background:rgba(255,123,123,0.15); color:var(--danger); }
+
+  .placeholder-msg { color:var(--muted); font-size:14px; text-align:center; padding:60px 20px; }
+  .placeholder-msg span { display:block; font-size:32px; margin-bottom:12px; }
+
+
+  /* AUDIENCIAS */
+  .sub-tab { padding:10px 20px;background:none;border:none;color:var(--muted);font-family:'DM Sans',sans-serif;font-size:13px;font-weight:500;cursor:pointer;border-bottom:2px solid transparent;transition:all 0.2s; }
+  .sub-tab.active { color:var(--accent);border-bottom-color:var(--accent); }
+  .sub-tab:hover:not(.active) { color:var(--text); }
+  .sub-panel { display:none; }
+  .sub-panel.active { display:block; }
+  .base-grid { display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:8px; }
+  .base-card { background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:20px; }
+  .base-card-header { display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:14px; }
+  .base-card-title { font-size:13px;font-weight:600;color:var(--text); }
+  .base-card-sub { font-size:11px;color:var(--muted);margin-top:2px; }
+  .palanca-pill { font-size:10px;font-weight:600;padding:3px 8px;border-radius:10px;background:var(--surface2);color:var(--muted);text-transform:uppercase;letter-spacing:.5px;flex-shrink:0; }
+  .base-row { display:flex;align-items:flex-start;gap:8px;margin-bottom:8px;min-height:20px; }
+  .base-dot { width:7px;height:7px;border-radius:50%;flex-shrink:0; }
+  .base-name { font-size:11px;color:var(--text);flex:1;min-width:0;white-space:normal;line-height:1.3; }
+  .base-bar-wrap { width:50px;height:5px;background:var(--surface2);border-radius:3px;overflow:hidden;flex-shrink:0; }
+  .base-bar-fill { height:100%;border-radius:3px; }
+  .base-pct { font-size:11px;color:var(--muted);width:30px;text-align:right;flex-shrink:0; }
+  .base-n { font-size:11px;color:var(--muted);width:44px;text-align:right;flex-shrink:0; }
+  .aud-list { display:flex;flex-direction:column;gap:10px; }
+  .aud-item { background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden; }
+  .aud-head { display:flex;align-items:center;gap:12px;padding:14px 16px;cursor:pointer; }
+  .aud-accent { width:4px;border-radius:2px;align-self:stretch;min-height:36px;flex-shrink:0; }
+  .aud-id { font-size:10px;color:var(--muted);width:22px;flex-shrink:0; }
+  .aud-info { flex:1;min-width:0; }
+  .aud-name-text { font-size:13px;font-weight:600;color:var(--text); }
+  .aud-desc-text { font-size:11px;color:var(--muted);margin-top:2px; }
+  .aud-right { display:flex;gap:14px;align-items:center;flex-shrink:0; }
+  .aud-pill { font-size:10px;font-weight:600;padding:3px 9px;border-radius:10px; }
+  .aud-count { font-size:13px;font-weight:600;color:var(--text);text-align:right; }
+  .aud-pct-text { font-size:10px;color:var(--muted);text-align:right; }
+  .aud-chev { font-size:11px;color:var(--muted);transition:transform 0.2s;flex-shrink:0; }
+  .aud-item.open .aud-chev { transform:rotate(180deg); }
+  .aud-body { display:none;border-top:1px solid var(--border);padding:16px; }
+  .aud-item.open .aud-body { display:block; }
+  .aud-stats-row { display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px; }
+  .aud-stat-box { background:var(--surface2);border-radius:8px;padding:12px;text-align:center; }
+  .aud-stat-val { font-family:'DM Serif Display',serif;font-size:20px;color:var(--text); }
+  .aud-stat-lbl { font-size:10px;color:var(--muted);margin-top:2px;text-transform:uppercase;letter-spacing:.5px; }
+  .aud-tactica { border-radius:8px;padding:12px 14px;margin-bottom:10px;font-size:12px;color:var(--text);line-height:1.6;border:1px solid; }
+  .aud-tags { display:flex;gap:6px;flex-wrap:wrap; }
+  .aud-tag { font-size:10px;padding:2px 8px;border-radius:10px;background:var(--surface2);border:1px solid var(--border);color:var(--muted); }
+  .aud-kpi { font-size:11px;font-weight:600;margin-top:8px; }
+  /* LEALTAD */
+  .lealtad-grid { display:grid;grid-template-columns:1fr 1fr;gap:20px; }
+  .lealtad-card { background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:20px; }
+  .lealtad-funnel-row { display:flex;align-items:center;gap:10px;margin-bottom:10px; }
+  .lf-label { font-size:12px;color:var(--text);width:90px;flex-shrink:0; }
+  .lf-track { flex:1;height:24px;background:var(--surface2);border-radius:4px;overflow:hidden;position:relative; }
+  .lf-bar { height:100%;border-radius:4px;display:flex;align-items:center;padding-left:8px;transition:width .6s; }
+  .lf-bar span { font-size:11px;font-weight:600; }
+  .lf-pct { width:40px;text-align:right;font-size:12px;font-weight:600;flex-shrink:0; }
+  .loyalty-cat-row { display:flex;align-items:center;gap:8px;margin-bottom:9px; }
+  .lc-cat { font-size:11px;color:var(--text);width:130px;flex-shrink:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
+  .lc-bars { flex:1;display:flex;gap:3px; }
+  .lc-bar-seg { height:8px;border-radius:2px; }
+  .lc-legend { display:flex;gap:16px;margin-bottom:12px; }
+  .lc-leg-item { display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted); }
+  .lc-leg-dot { width:8px;height:8px;border-radius:2px; }
+  .insight-strip { background:var(--surface2);border-radius:8px;padding:12px 14px;font-size:12px;color:var(--muted);line-height:1.6;margin-bottom:16px; }
+  .insight-strip strong { color:var(--text); }
+
+  .tab-insight { display:flex; align-items:flex-start; gap:10px; background:var(--surface); border:1px solid var(--border); border-radius:8px; padding:12px 14px; margin-bottom:24px; font-size:13px; color:var(--text); line-height:1.6; }
+  .ti-dot { width:8px; height:8px; border-radius:50%; flex-shrink:0; margin-top:6px; }
+  /* Scrollbar */
+  ::-webkit-scrollbar { width:6px; }
+  ::-webkit-scrollbar-track { background:var(--bg); }
+  ::-webkit-scrollbar-thumb { background:var(--border); border-radius:3px; }
+</style>
+</head>
+<body>
+<style>
+#pw-overlay { position:fixed;top:0;left:0;width:100%;height:100%;background:#0f0f13;display:flex;align-items:center;justify-content:center;z-index:9999; }
+#pw-box { text-align:center; }
+#pw-box h2 { font-family:'DM Serif Display',serif;font-size:28px;color:#c8a96e;margin-bottom:8px; }
+#pw-box p { color:#7a7890;font-size:13px;margin-bottom:24px; }
+#pw-input { background:#17171e;border:1px solid #2a2a38;border-radius:8px;padding:12px 16px;font-size:14px;color:#e8e6e0;width:260px;outline:none;text-align:center;letter-spacing:2px; }
+#pw-input:focus { border-color:#c8a96e; }
+#pw-btn { display:block;margin:14px auto 0;background:#c8a96e;border:none;border-radius:8px;padding:11px 32px;font-size:13px;font-weight:600;color:#0f0f13;cursor:pointer;width:260px; }
+#pw-btn:hover { background:#d4b87e; }
+#pw-error { color:#ff7b7b;font-size:12px;margin-top:10px;min-height:16px; }
+</style>
+<div id="pw-overlay">
+  <div id="pw-box">
+    <h2>Análisis de Recompra</h2>
+    <p>Introduce la contraseña para acceder</p>
+    <input id="pw-input" type="password" placeholder="••••••••••••" onkeydown="if(event.key==='Enter')checkPw()">
+    <button id="pw-btn" onclick="checkPw()">Acceder</button>
+    <div id="pw-error"></div>
+  </div>
+</div>
+<script>
+function checkPw() {
+  const val = document.getElementById('pw-input').value;
+  if (val === '$PuroEGO2026$') {
+    document.getElementById('pw-overlay').style.display = 'none';
+    sessionStorage.setItem('ego_auth','1');
+  } else {
+    document.getElementById('pw-error').textContent = 'Contraseña incorrecta';
+    document.getElementById('pw-input').value = '';
+  }
+}
+if (sessionStorage.getItem('ego_auth') === '1') {
+  document.addEventListener('DOMContentLoaded', function() {
+    const o = document.getElementById('pw-overlay');
+    if(o) o.style.display = 'none';
+  });
+}
+</script>
+
+<header>
+  <div class="header-title">
+    <h1>Análisis de Primera & Segunda Compra</h1>
+    <p>Flujos de recompra por categoría · datos 25/04/2024 – 11/04/2026</p>
+  </div>
+  <div class="header-kpis">
+    <div class="kpi">
+      <div class="kpi-val">14.037</div>
+      <div class="kpi-label">Clientes totales</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-val">21.5%</div>
+      <div class="kpi-label">Tasa recompra global</div>
+    </div>
+    <div class="kpi">
+      <div class="kpi-val">108d</div>
+      <div class="kpi-label">Días medios a 2ª compra</div>
+    </div>
+  </div>
+</header>
+
+<nav>
+  <button class="active" onclick="switchTab('flujos')">Flujos de compra</button>
+  <button onclick="switchTab('retencion')">Retención por categoría</button>
+  <button onclick="switchTab('tallas')">Curva de tallas</button>
+  <button onclick="switchTab('audiencias')">Audiencias</button>
+  <button onclick="switchTab('insights')">Insights · acciones</button>
+</nav>
+
+<main>
+
+  <!-- TAB 1: FLUJOS -->
+  <div id="tab-flujos" class="tab-panel active">
+    <p class="section-title">Primera compra → Segunda compra</p>
+    <p class="section-sub">Selecciona una categoría para ver hacia dónde migran sus clientes en la segunda compra</p>
+    <div class="grid-2">
+      <div class="card">
+        <div class="card-title">Categorías de primera compra · clientes & retención</div>
+        <div id="primera-list"></div>
+      </div>
+      <div class="detail-panel" id="detail-panel">
+        <div class="placeholder-msg"><span>👈</span>Selecciona una categoría de la izquierda</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: RETENCIÓN -->
+  <div id="tab-retencion" class="tab-panel">
+    <p class="section-title">Tasa de retención por categoría de entrada</p>
+    <p class="section-sub">% de clientes que vuelven a comprar · ordenado de mayor a menor retención</p><div class="tab-insight">
+  <span class="ti-dot" style="background:var(--accent3)"></span>
+  <strong>Camisetas (46%) y Americanas (31,5%)</strong> son las categorías con mayor tasa de retención. Un cliente captado por estas familias vale estadísticamente más que uno captado por Trajes o Cazadoras.
+</div>
+    <div class="retention-grid" id="retention-grid"></div>
+  </div>
+
+  <!-- TAB 3: TALLAS -->
+  <div id="tab-tallas" class="tab-panel">
+    <p class="section-title">Curva de tallas por categoría</p>
+    <p class="section-sub">Top 5 tallas más vendidas por familia de producto · % sobre el total de la categoría</p><div class="tab-insight">
+  <span class="ti-dot" style="background:var(--accent)"></span>
+  La curva de tallas es directamente accionable para evitar roturas de stock. <strong>En Pantalones Vestir el 70% de las ventas se concentra en tallas 38–44</strong>. Cualquier agotado en ese rango impacta directamente en conversión.
+</div>
+    <div class="sizes-grid" id="sizes-grid"></div>
+  </div>
+
+
+  <!-- TAB 4: AUDIENCIAS -->
+  <div id="tab-audiencias" class="tab-panel">
+    <p class="section-title">Clasificación de audiencias</p>
+    <p class="section-sub">Segmentación en dos niveles: clasificaciones base y audiencias accionables</p><div class="tab-insight">
+  <span class="ti-dot" style="background:var(--accent2)"></span>
+  <strong>¿Por qué no nos vuelven a comprar?</strong> Accionar campañas de recompra para clientes dormidos mediante newsletter o paid media.
+</div>
+
+    <!-- SUB TABS -->
+    <div style="display:flex;gap:2px;margin-bottom:28px;border-bottom:1px solid var(--border);">
+      <button class="sub-tab active" id="stab-base" onclick="switchSubTab('base')">Clasificaciones base</button>
+      <button class="sub-tab" id="stab-lealtad" onclick="switchSubTab('lealtad')">Lealtad de categoría</button>
+    </div>
+
+    <div id="sub-base" class="sub-panel active"></div>
+    <div id="sub-lealtad" class="sub-panel"></div>
+  </div>
+
+  <!-- TAB 5: INSIGHTS / ACCIONES -->
+  <div id="tab-insights" class="tab-panel">
+    <p class="section-title">Insights · acciones</p>
+    <p class="section-sub">Lecturas clave del análisis y acciones concretas para marketing y ecomm · datos abr 2024 – abr 2026</p>
+    <div id="insights-content"></div>
+  </div>
+</main>
+
+<script>
+const primeraData = [{"total_clientes": 3100, "con_recompra": 807, "sin_recompra": 2293, "tasa_recompra": 26.0, "categoria": "Pantalones Vestir"}, {"total_clientes": 1971, "con_recompra": 425, "sin_recompra": 1546, "tasa_recompra": 21.6, "categoria": "Punto"}, {"total_clientes": 1573, "con_recompra": 324, "sin_recompra": 1249, "tasa_recompra": 20.6, "categoria": "Trajes"}, {"total_clientes": 1272, "con_recompra": 306, "sin_recompra": 966, "tasa_recompra": 24.1, "categoria": "Camisas Casual"}, {"total_clientes": 977, "con_recompra": 206, "sin_recompra": 771, "tasa_recompra": 21.1, "categoria": "Polos"}, {"total_clientes": 911, "con_recompra": 279, "sin_recompra": 632, "tasa_recompra": 30.6, "categoria": "Americanas"}, {"total_clientes": 635, "con_recompra": 80, "sin_recompra": 555, "tasa_recompra": 12.6, "categoria": "Corbatas"}, {"total_clientes": 552, "con_recompra": 91, "sin_recompra": 461, "tasa_recompra": 16.5, "categoria": "Cazadoras y Abrigos"}, {"total_clientes": 431, "con_recompra": 90, "sin_recompra": 341, "tasa_recompra": 20.9, "categoria": "Pantalones Casual"}, {"total_clientes": 377, "con_recompra": 54, "sin_recompra": 323, "tasa_recompra": 14.3, "categoria": "Calzado Vestir"}, {"total_clientes": 254, "con_recompra": 40, "sin_recompra": 214, "tasa_recompra": 15.7, "categoria": "Cinturones"}, {"total_clientes": 244, "con_recompra": 33, "sin_recompra": 211, "tasa_recompra": 13.5, "categoria": "Chaquetones"}, {"total_clientes": 224, "con_recompra": 25, "sin_recompra": 199, "tasa_recompra": 11.2, "categoria": "Chalecos"}, {"total_clientes": 183, "con_recompra": 36, "sin_recompra": 147, "tasa_recompra": 19.7, "categoria": "Calcetines"}, {"total_clientes": 179, "con_recompra": 21, "sin_recompra": 158, "tasa_recompra": 11.7, "categoria": "Accesorios"}, {"total_clientes": 177, "con_recompra": 58, "sin_recompra": 119, "tasa_recompra": 32.8, "categoria": "Camisetas"}, {"total_clientes": 154, "con_recompra": 29, "sin_recompra": 125, "tasa_recompra": 18.8, "categoria": "Bañadores"}, {"total_clientes": 132, "con_recompra": 21, "sin_recompra": 111, "tasa_recompra": 15.9, "categoria": "Camisas Vestir"}, {"total_clientes": 130, "con_recompra": 19, "sin_recompra": 111, "tasa_recompra": 14.6, "categoria": "Sudaderas"}, {"total_clientes": 117, "con_recompra": 21, "sin_recompra": 96, "tasa_recompra": 17.9, "categoria": "Calzado"}, {"total_clientes": 106, "con_recompra": 4, "sin_recompra": 102, "tasa_recompra": 3.8, "categoria": "Bolsos y tarjeteros"}, {"total_clientes": 97, "con_recompra": 21, "sin_recompra": 76, "tasa_recompra": 21.6, "categoria": "Marroquinería"}, {"total_clientes": 90, "con_recompra": 3, "sin_recompra": 87, "tasa_recompra": 3.3, "categoria": "Tirantes"}, {"total_clientes": 68, "con_recompra": 13, "sin_recompra": 55, "tasa_recompra": 19.1, "categoria": "Bermudas"}, {"total_clientes": 42, "con_recompra": 6, "sin_recompra": 36, "tasa_recompra": 14.3, "categoria": "Camisas"}, {"total_clientes": 41, "con_recompra": 5, "sin_recompra": 36, "tasa_recompra": 12.2, "categoria": "Ropa Interior"}];
+
+const crossData = {"Accesorios": [{"Segunda_Categoria": "Pantalones Vestir", "Clientes_Unicos": 7, "Promedio_Dias_Flujo": 115}, {"Segunda_Categoria": "Punto", "Clientes_Unicos": 5, "Promedio_Dias_Flujo": 62}, {"Segunda_Categoria": "Accesorios", "Clientes_Unicos": 3, "Promedio_Dias_Flujo": 95}, {"Segunda_Categoria": "Trajes", "Clientes_Unicos": 3, "Promedio_Dias_Flujo": 41}, {"Segunda_Categoria": "Bañadores", "Clientes_Unicos": 1, "Promedio_Dias_Flujo": 216}, {"Segunda_Categoria": "Cazadoras y Abrigos", "Clientes_Unicos": 1, "Promedio_Dias_Flujo": 7}], "Americanas": [{"Segunda_Categoria": "Pantalones Vestir", "Clientes_Unicos": 104, "Promedio_Dias_Flujo": 74}, {"Segunda_Categoria": "Americanas", "Clientes_Unicos": 64, "Promedio_Dias_Flujo": 71}, {"Segunda_Categoria": "Trajes", "Clientes_Unicos": 30, "Promedio_Dias_Flujo": 146}, {"Segunda_Categoria": "Punto", "Clientes_Unicos": 18, "Promedio_Dias_Flujo": 128}, {"Segunda_Categoria": "Camisas Casual", "Clientes_Unicos": 15, "Promedio_Dias_Flujo": 104}, {"Segunda_Categoria": "Corbatas", "Clientes_Unicos": 7, "Promedio_Dias_Flujo": 143}], "Bañadores": [{"Segunda_Categoria": "Bañadores", "Clientes_Unicos": 11, "Promedio_Dias_Flujo": 22}, {"Segunda_Categoria": "Pantalones Vestir", "Clientes_Unicos": 3, "Promedio_Dias_Flujo": 244}, {"Segunda_Categoria": "Camisas Casual", "Clientes_Unicos": 3, "Promedio_Dias_Flujo": 15}, {"Segunda_Categoria": "Polos", "Clientes_Unicos": 3, "Promedio_Dias_Flujo": 75}, {"Segunda_Categoria": "Americanas", "Clientes_Unicos": 2, "Promedio_Dias_Flujo": 68}, {"Segunda_Categoria": "Punto", "Clientes_Unicos": 2, "Promedio_Dias_Flujo": 38}], "Bermudas": [{"Segunda_Categoria": "Camisas Casual", "Clientes_Unicos": 3, "Promedio_Dias_Flujo": 143}, {"Segunda_Categoria": "Pantalones Vestir", "Clientes_Unicos": 3, "Promedio_Dias_Flujo": 91}, {"Segunda_Categoria": "Bermudas", "Clientes_Unicos": 2, "Promedio_Dias_Flujo": 162}, {"Segunda_Categoria": "Americanas", "Clientes_Unicos": 1, "Promedio_Dias_Flujo": 33}, {"Segunda_Categoria": "Calcetines", "Clientes_Unicos": 1, "Promedio_Dias_Flujo": 74}, {"Segunda_Categoria": "Pantalones Casual", "Clientes_Unicos": 1, "Promedio_Dias_Flujo": 24}], "Marroquinería": [{"Segunda_Categoria": "Marroquinería", "Clientes_Unicos": 3, "Promedio_Dias_Flujo": 132}, {"Segunda_Categoria": "Pantalones Vestir", "Clientes_Unicos": 3, "Promedio_Dias_Flujo": 8}, {"Segunda_Categoria": "Punto", "Clientes_Unicos": 3, "Promedio_Dias_Flujo": 259}, {"Segunda_Categoria": "Camisas Casual", "Clientes_Unicos": 2, "Promedio_Dias_Flujo": 170}, {"Segunda_Categoria": "Trajes", "Clientes_Unicos": 2, "Promedio_Dias_Flujo": 238}, {"Segunda_Categoria": "Corbatas", "Clientes_Unicos": 2, "Promedio_Dias_Flujo": 292}], "Calcetines": [{"Segunda_Categoria": "Pantalones Vestir", "Clientes_Unicos": 10, "Promedio_Dias_Flujo": 104}, {"Segunda_Categoria": "Calcetines", "Clientes_Unicos": 8, "Promedio_Dias_Flujo": 135}, {"Segunda_Categoria": "Americanas", "Clientes_Unicos": 3, "Promedio_Dias_Flujo": 102}, {"Segunda_Categoria": "Camisas Casual", "Clientes_Unicos": 3, "Promedio_Dias_Flujo": 95}, {"Segunda_Categoria": "Accesorios", "Clientes_Unicos": 2, "Promedio_Dias_Flujo": 150}, {"Segunda_Categoria": "Trajes", "Clientes_Unicos": 2, "Promedio_Dias_Flujo": 316}], "Calzado": [{"Segunda_Categoria": "Calzado", "Clientes_Unicos": 7, "Promedio_Dias_Flujo": 4}, {"Segunda_Categoria": "Pantalones Vestir", "Clientes_Unicos": 5, "Promedio_Dias_Flujo": 177}, {"Segunda_Categoria": "Cinturones", "Clientes_Unicos": 2, "Promedio_Dias_Flujo": 12}, {"Segunda_Categoria": "Americanas", "Clientes_Unicos": 2, "Promedio_Dias_Flujo": 38}, {"Segunda_Categoria": "Punto", "Clientes_Unicos": 2, "Promedio_Dias_Flujo": 52}, {"Segunda_Categoria": "Camisas Casual", "Clientes_Unicos": 1, "Promedio_Dias_Flujo": 382}], "Calzado Vestir": [{"Segunda_Categoria": "Calzado Vestir", "Clientes_Unicos": 17, "Promedio_Dias_Flujo": 28}, {"Segunda_Categoria": "Punto", "Clientes_Unicos": 14, "Promedio_Dias_Flujo": 184}, {"Segunda_Categoria": "Camisas Casual", "Clientes_Unicos": 5, "Promedio_Dias_Flujo": 64}, {"Segunda_Categoria": "Pantalones Vestir", "Clientes_Unicos": 5, "Promedio_Dias_Flujo": 78}, {"Segunda_Categoria": "Calzado", "Clientes_Unicos": 2, "Promedio_Dias_Flujo": 132}, {"Segunda_Categoria": "Trajes", "Clientes_Unicos": 2, "Promedio_Dias_Flujo": 53}], "Camisas": [{"Segunda_Categoria": "Camisas", "Clientes_Unicos": 2, "Promedio_Dias_Flujo": 12}, {"Segunda_Categoria": "Pantalones Vestir", "Clientes_Unicos": 2, "Promedio_Dias_Flujo": 150}, {"Segunda_Categoria": "Calcetines", "Clientes_Unicos": 1, "Promedio_Dias_Flujo": 260}, {"Segunda_Categoria": "Pantalones Casual", "Clientes_Unicos": 1, "Promedio_Dias_Flujo": 5}], "Camisas Casual": [{"Segunda_Categoria": "Camisas Casual", "Clientes_Unicos": 122, "Promedio_Dias_Flujo": 126}, {"Segunda_Categoria": "Pantalones Vestir", "Clientes_Unicos": 47, "Promedio_Dias_Flujo": 137}, {"Segunda_Categoria": "Punto", "Clientes_Unicos": 33, "Promedio_Dias_Flujo": 180}, {"Segunda_Categoria": "Americanas", "Clientes_Unicos": 16, "Promedio_Dias_Flujo": 188}, {"Segunda_Categoria": "Polos", "Clientes_Unicos": 16, "Promedio_Dias_Flujo": 124}, {"Segunda_Categoria": "Pantalones Casual", "Clientes_Unicos": 12, "Promedio_Dias_Flujo": 50}], "Camisas Vestir": [{"Segunda_Categoria": "Pantalones Vestir", "Clientes_Unicos": 6, "Promedio_Dias_Flujo": 121}, {"Segunda_Categoria": "Camisas Casual", "Clientes_Unicos": 5, "Promedio_Dias_Flujo": 119}, {"Segunda_Categoria": "Trajes", "Clientes_Unicos": 3, "Promedio_Dias_Flujo": 112}, {"Segunda_Categoria": "Camisas Vestir", "Clientes_Unicos": 2, "Promedio_Dias_Flujo": 8}, {"Segunda_Categoria": "Accesorios", "Clientes_Unicos": 1, "Promedio_Dias_Flujo": 322}, {"Segunda_Categoria": "Chalecos", "Clientes_Unicos": 1, "Promedio_Dias_Flujo": 128}], "Camisetas": [{"Segunda_Categoria": "Punto", "Clientes_Unicos": 16, "Promedio_Dias_Flujo": 158}, {"Segunda_Categoria": "Camisetas", "Clientes_Unicos": 11, "Promedio_Dias_Flujo": 110}, {"Segunda_Categoria": "Polos", "Clientes_Unicos": 9, "Promedio_Dias_Flujo": 80}, {"Segunda_Categoria": "Pantalones Vestir", "Clientes_Unicos": 7, "Promedio_Dias_Flujo": 178}, {"Segunda_Categoria": "Camisas Casual", "Clientes_Unicos": 5, "Promedio_Dias_Flujo": 114}, {"Segunda_Categoria": "Pantalones Casual", "Clientes_Unicos": 2, "Promedio_Dias_Flujo": 188}], "Cazadoras y Abrigos": [{"Segunda_Categoria": "Cazadoras y Abrigos", "Clientes_Unicos": 29, "Promedio_Dias_Flujo": 14}, {"Segunda_Categoria": "Americanas", "Clientes_Unicos": 9, "Promedio_Dias_Flujo": 163}, {"Segunda_Categoria": "Pantalones Vestir", "Clientes_Unicos": 8, "Promedio_Dias_Flujo": 168}, {"Segunda_Categoria": "Polos", "Clientes_Unicos": 7, "Promedio_Dias_Flujo": 93}, {"Segunda_Categoria": "Punto", "Clientes_Unicos": 7, "Promedio_Dias_Flujo": 143}, {"Segunda_Categoria": "Camisas Casual", "Clientes_Unicos": 6, "Promedio_Dias_Flujo": 41}], "Chalecos": [{"Segunda_Categoria": "Chalecos", "Clientes_Unicos": 7, "Promedio_Dias_Flujo": 64}, {"Segunda_Categoria": "Punto", "Clientes_Unicos": 4, "Promedio_Dias_Flujo": 256}, {"Segunda_Categoria": "Pantalones Vestir", "Clientes_Unicos": 4, "Promedio_Dias_Flujo": 57}, {"Segunda_Categoria": "Camisas Casual", "Clientes_Unicos": 3, "Promedio_Dias_Flujo": 54}, {"Segunda_Categoria": "Americanas", "Clientes_Unicos": 2, "Promedio_Dias_Flujo": 128}, {"Segunda_Categoria": "Corbatas", "Clientes_Unicos": 2, "Promedio_Dias_Flujo": 84}], "Chaquetones": [{"Segunda_Categoria": "Punto", "Clientes_Unicos": 7, "Promedio_Dias_Flujo": 126}, {"Segunda_Categoria": "Chaquetones", "Clientes_Unicos": 7, "Promedio_Dias_Flujo": 67}, {"Segunda_Categoria": "Pantalones Vestir", "Clientes_Unicos": 5, "Promedio_Dias_Flujo": 85}, {"Segunda_Categoria": "Cazadoras y Abrigos", "Clientes_Unicos": 3, "Promedio_Dias_Flujo": 18}, {"Segunda_Categoria": "Polos", "Clientes_Unicos": 3, "Promedio_Dias_Flujo": 70}, {"Segunda_Categoria": "Chalecos", "Clientes_Unicos": 2, "Promedio_Dias_Flujo": 10}], "Cinturones": [{"Segunda_Categoria": "Cinturones", "Clientes_Unicos": 9, "Promedio_Dias_Flujo": 47}, {"Segunda_Categoria": "Pantalones Vestir", "Clientes_Unicos": 7, "Promedio_Dias_Flujo": 184}, {"Segunda_Categoria": "Camisas Casual", "Clientes_Unicos": 5, "Promedio_Dias_Flujo": 133}, {"Segunda_Categoria": "Punto", "Clientes_Unicos": 4, "Promedio_Dias_Flujo": 97}, {"Segunda_Categoria": "Americanas", "Clientes_Unicos": 3, "Promedio_Dias_Flujo": 107}, {"Segunda_Categoria": "Calcetines", "Clientes_Unicos": 2, "Promedio_Dias_Flujo": 43}], "Corbatas": [{"Segunda_Categoria": "Corbatas", "Clientes_Unicos": 19, "Promedio_Dias_Flujo": 83}, {"Segunda_Categoria": "Pantalones Vestir", "Clientes_Unicos": 19, "Promedio_Dias_Flujo": 159}, {"Segunda_Categoria": "Trajes", "Clientes_Unicos": 12, "Promedio_Dias_Flujo": 80}, {"Segunda_Categoria": "Punto", "Clientes_Unicos": 7, "Promedio_Dias_Flujo": 135}, {"Segunda_Categoria": "Americanas", "Clientes_Unicos": 6, "Promedio_Dias_Flujo": 129}, {"Segunda_Categoria": "Camisas Casual", "Clientes_Unicos": 5, "Promedio_Dias_Flujo": 97}], "Bolsos y tarjeteros": [{"Segunda_Categoria": "Pantalones Vestir", "Clientes_Unicos": 2, "Promedio_Dias_Flujo": 12}, {"Segunda_Categoria": "Cinturones", "Clientes_Unicos": 1, "Promedio_Dias_Flujo": 69}, {"Segunda_Categoria": "Bolsos y tarjeteros", "Clientes_Unicos": 1, "Promedio_Dias_Flujo": 15}], "Pantalones Casual": [{"Segunda_Categoria": "Pantalones Casual", "Clientes_Unicos": 24, "Promedio_Dias_Flujo": 64}, {"Segunda_Categoria": "Pantalones Vestir", "Clientes_Unicos": 18, "Promedio_Dias_Flujo": 215}, {"Segunda_Categoria": "Camisas Casual", "Clientes_Unicos": 15, "Promedio_Dias_Flujo": 63}, {"Segunda_Categoria": "Punto", "Clientes_Unicos": 12, "Promedio_Dias_Flujo": 106}, {"Segunda_Categoria": "Trajes", "Clientes_Unicos": 4, "Promedio_Dias_Flujo": 140}, {"Segunda_Categoria": "Calzado Vestir", "Clientes_Unicos": 4, "Promedio_Dias_Flujo": 46}], "Pantalones Vestir": [{"Segunda_Categoria": "Pantalones Vestir", "Clientes_Unicos": 410, "Promedio_Dias_Flujo": 88}, {"Segunda_Categoria": "Americanas", "Clientes_Unicos": 112, "Promedio_Dias_Flujo": 87}, {"Segunda_Categoria": "Punto", "Clientes_Unicos": 62, "Promedio_Dias_Flujo": 118}, {"Segunda_Categoria": "Camisas Casual", "Clientes_Unicos": 54, "Promedio_Dias_Flujo": 136}, {"Segunda_Categoria": "Trajes", "Clientes_Unicos": 45, "Promedio_Dias_Flujo": 107}, {"Segunda_Categoria": "Polos", "Clientes_Unicos": 18, "Promedio_Dias_Flujo": 38}], "Polos": [{"Segunda_Categoria": "Polos", "Clientes_Unicos": 77, "Promedio_Dias_Flujo": 107}, {"Segunda_Categoria": "Pantalones Vestir", "Clientes_Unicos": 28, "Promedio_Dias_Flujo": 143}, {"Segunda_Categoria": "Punto", "Clientes_Unicos": 24, "Promedio_Dias_Flujo": 163}, {"Segunda_Categoria": "Camisas Casual", "Clientes_Unicos": 20, "Promedio_Dias_Flujo": 169}, {"Segunda_Categoria": "Americanas", "Clientes_Unicos": 11, "Promedio_Dias_Flujo": 100}, {"Segunda_Categoria": "Pantalones Casual", "Clientes_Unicos": 8, "Promedio_Dias_Flujo": 81}], "Punto": [{"Segunda_Categoria": "Punto", "Clientes_Unicos": 186, "Promedio_Dias_Flujo": 108}, {"Segunda_Categoria": "Pantalones Vestir", "Clientes_Unicos": 66, "Promedio_Dias_Flujo": 137}, {"Segunda_Categoria": "Camisas Casual", "Clientes_Unicos": 33, "Promedio_Dias_Flujo": 172}, {"Segunda_Categoria": "Americanas", "Clientes_Unicos": 24, "Promedio_Dias_Flujo": 115}, {"Segunda_Categoria": "Polos", "Clientes_Unicos": 22, "Promedio_Dias_Flujo": 155}, {"Segunda_Categoria": "Calzado Vestir", "Clientes_Unicos": 11, "Promedio_Dias_Flujo": 166}], "Ropa Interior": [{"Segunda_Categoria": "Ropa Interior", "Clientes_Unicos": 3, "Promedio_Dias_Flujo": 132}, {"Segunda_Categoria": "Americanas", "Clientes_Unicos": 1, "Promedio_Dias_Flujo": 3}, {"Segunda_Categoria": "Pantalones Casual", "Clientes_Unicos": 1, "Promedio_Dias_Flujo": 2}], "Sudaderas": [{"Segunda_Categoria": "Punto", "Clientes_Unicos": 5, "Promedio_Dias_Flujo": 33}, {"Segunda_Categoria": "Camisas Casual", "Clientes_Unicos": 4, "Promedio_Dias_Flujo": 104}, {"Segunda_Categoria": "Corbatas", "Clientes_Unicos": 3, "Promedio_Dias_Flujo": 76}, {"Segunda_Categoria": "Sudaderas", "Clientes_Unicos": 2, "Promedio_Dias_Flujo": 22}, {"Segunda_Categoria": "Americanas", "Clientes_Unicos": 1, "Promedio_Dias_Flujo": 93}, {"Segunda_Categoria": "Cinturones", "Clientes_Unicos": 1, "Promedio_Dias_Flujo": 30}], "Tirantes": [{"Segunda_Categoria": "Americanas", "Clientes_Unicos": 1, "Promedio_Dias_Flujo": 26}, {"Segunda_Categoria": "Corbatas", "Clientes_Unicos": 1, "Promedio_Dias_Flujo": 0}, {"Segunda_Categoria": "Pantalones Vestir", "Clientes_Unicos": 1, "Promedio_Dias_Flujo": 70}], "Trajes": [{"Segunda_Categoria": "Trajes", "Clientes_Unicos": 151, "Promedio_Dias_Flujo": 59}, {"Segunda_Categoria": "Pantalones Vestir", "Clientes_Unicos": 66, "Promedio_Dias_Flujo": 144}, {"Segunda_Categoria": "Americanas", "Clientes_Unicos": 29, "Promedio_Dias_Flujo": 108}, {"Segunda_Categoria": "Corbatas", "Clientes_Unicos": 23, "Promedio_Dias_Flujo": 47}, {"Segunda_Categoria": "Camisas Casual", "Clientes_Unicos": 15, "Promedio_Dias_Flujo": 128}, {"Segunda_Categoria": "Punto", "Clientes_Unicos": 13, "Promedio_Dias_Flujo": 116}]};
+
+const sizeData = {"Pantalones Vestir": [{"Talla": "42", "Cantidad_Vendida": 1668, "pct": 19.3}, {"Talla": "40", "Cantidad_Vendida": 1561, "pct": 18.1}, {"Talla": "38", "Cantidad_Vendida": 1558, "pct": 18.0}, {"Talla": "44", "Cantidad_Vendida": 1274, "pct": 14.8}, {"Talla": "46", "Cantidad_Vendida": 714, "pct": 8.3}], "Punto": [{"Talla": "M", "Cantidad_Vendida": 1690, "pct": 33.5}, {"Talla": "L", "Cantidad_Vendida": 1541, "pct": 30.5}, {"Talla": "S", "Cantidad_Vendida": 783, "pct": 15.5}, {"Talla": "XL", "Cantidad_Vendida": 666, "pct": 13.2}, {"Talla": "XXL", "Cantidad_Vendida": 174, "pct": 3.4}], "Trajes": [{"Talla": "48", "Cantidad_Vendida": 742, "pct": 23.6}, {"Talla": "50", "Cantidad_Vendida": 641, "pct": 20.4}, {"Talla": "52", "Cantidad_Vendida": 486, "pct": 15.5}, {"Talla": "46", "Cantidad_Vendida": 477, "pct": 15.2}, {"Talla": "54", "Cantidad_Vendida": 337, "pct": 10.7}], "Camisas Casual": [{"Talla": "L", "Cantidad_Vendida": 1097, "pct": 30.0}, {"Talla": "M", "Cantidad_Vendida": 1029, "pct": 28.2}, {"Talla": "S", "Cantidad_Vendida": 641, "pct": 17.5}, {"Talla": "XL", "Cantidad_Vendida": 573, "pct": 15.7}, {"Talla": "XXL", "Cantidad_Vendida": 202, "pct": 5.5}], "Polos": [{"Talla": "L", "Cantidad_Vendida": 660, "pct": 28.3}, {"Talla": "M", "Cantidad_Vendida": 654, "pct": 28.0}, {"Talla": "XL", "Cantidad_Vendida": 415, "pct": 17.8}, {"Talla": "S", "Cantidad_Vendida": 402, "pct": 17.2}, {"Talla": "XXL", "Cantidad_Vendida": 132, "pct": 5.7}], "Americanas": [{"Talla": "48", "Cantidad_Vendida": 701, "pct": 24.5}, {"Talla": "50", "Cantidad_Vendida": 550, "pct": 19.2}, {"Talla": "52", "Cantidad_Vendida": 534, "pct": 18.7}, {"Talla": "46", "Cantidad_Vendida": 491, "pct": 17.2}, {"Talla": "54", "Cantidad_Vendida": 316, "pct": 11.1}], "Cazadoras y Abrigos": [{"Talla": "M", "Cantidad_Vendida": 196, "pct": 19.4}, {"Talla": "L", "Cantidad_Vendida": 195, "pct": 19.3}, {"Talla": "48", "Cantidad_Vendida": 94, "pct": 9.3}, {"Talla": "50", "Cantidad_Vendida": 88, "pct": 8.7}, {"Talla": "S", "Cantidad_Vendida": 79, "pct": 7.8}], "Pantalones Casual": [{"Talla": "42", "Cantidad_Vendida": 238, "pct": 19.3}, {"Talla": "40", "Cantidad_Vendida": 228, "pct": 18.5}, {"Talla": "44", "Cantidad_Vendida": 199, "pct": 16.1}, {"Talla": "38", "Cantidad_Vendida": 179, "pct": 14.5}, {"Talla": "46", "Cantidad_Vendida": 94, "pct": 7.6}], "Calzado Vestir": [{"Talla": "42", "Cantidad_Vendida": 210, "pct": 27.6}, {"Talla": "43", "Cantidad_Vendida": 207, "pct": 27.2}, {"Talla": "41", "Cantidad_Vendida": 143, "pct": 18.8}, {"Talla": "44", "Cantidad_Vendida": 119, "pct": 15.7}, {"Talla": "45", "Cantidad_Vendida": 53, "pct": 7.0}], "Cinturones": [{"Talla": "95", "Cantidad_Vendida": 243, "pct": 35.6}, {"Talla": "85", "Cantidad_Vendida": 173, "pct": 25.4}, {"Talla": "105", "Cantidad_Vendida": 94, "pct": 13.8}, {"Talla": "90", "Cantidad_Vendida": 76, "pct": 11.1}, {"Talla": "100", "Cantidad_Vendida": 57, "pct": 8.4}], "Chalecos": [{"Talla": "M", "Cantidad_Vendida": 117, "pct": 21.3}, {"Talla": "L", "Cantidad_Vendida": 108, "pct": 19.6}, {"Talla": "XL", "Cantidad_Vendida": 70, "pct": 12.7}, {"Talla": "S", "Cantidad_Vendida": 56, "pct": 10.2}, {"Talla": "48", "Cantidad_Vendida": 50, "pct": 9.1}], "Camisetas": [{"Talla": "M", "Cantidad_Vendida": 218, "pct": 35.0}, {"Talla": "L", "Cantidad_Vendida": 189, "pct": 30.3}, {"Talla": "S", "Cantidad_Vendida": 131, "pct": 21.0}, {"Talla": "XL", "Cantidad_Vendida": 64, "pct": 10.3}, {"Talla": "XXL", "Cantidad_Vendida": 21, "pct": 3.4}], "Bañadores": [{"Talla": "L", "Cantidad_Vendida": 122, "pct": 32.3}, {"Talla": "M", "Cantidad_Vendida": 122, "pct": 32.3}, {"Talla": "S", "Cantidad_Vendida": 66, "pct": 17.5}, {"Talla": "XL", "Cantidad_Vendida": 43, "pct": 11.4}, {"Talla": "XXL", "Cantidad_Vendida": 25, "pct": 6.6}], "Camisas Vestir": [{"Talla": "M", "Cantidad_Vendida": 111, "pct": 33.7}, {"Talla": "L", "Cantidad_Vendida": 89, "pct": 27.1}, {"Talla": "S", "Cantidad_Vendida": 56, "pct": 17.0}, {"Talla": "XL", "Cantidad_Vendida": 39, "pct": 11.9}, {"Talla": "XXL", "Cantidad_Vendida": 25, "pct": 7.6}], "Sudaderas": [{"Talla": "M", "Cantidad_Vendida": 84, "pct": 30.8}, {"Talla": "L", "Cantidad_Vendida": 77, "pct": 28.2}, {"Talla": "XL", "Cantidad_Vendida": 53, "pct": 19.4}, {"Talla": "S", "Cantidad_Vendida": 24, "pct": 8.8}, {"Talla": "XXL", "Cantidad_Vendida": 23, "pct": 8.4}], "Calzado": [{"Talla": "42", "Cantidad_Vendida": 74, "pct": 32.7}, {"Talla": "43", "Cantidad_Vendida": 57, "pct": 25.2}, {"Talla": "44", "Cantidad_Vendida": 38, "pct": 16.8}, {"Talla": "41", "Cantidad_Vendida": 30, "pct": 13.3}, {"Talla": "45", "Cantidad_Vendida": 14, "pct": 6.2}], "Bermudas": [{"Talla": "L", "Cantidad_Vendida": 76, "pct": 35.5}, {"Talla": "M", "Cantidad_Vendida": 76, "pct": 35.5}, {"Talla": "S", "Cantidad_Vendida": 32, "pct": 15.0}, {"Talla": "XL", "Cantidad_Vendida": 20, "pct": 9.3}, {"Talla": "XXL", "Cantidad_Vendida": 6, "pct": 2.8}], "Camisas": [{"Talla": "M", "Cantidad_Vendida": 55, "pct": 34.6}, {"Talla": "L", "Cantidad_Vendida": 53, "pct": 33.3}, {"Talla": "S", "Cantidad_Vendida": 25, "pct": 15.7}, {"Talla": "XL", "Cantidad_Vendida": 23, "pct": 14.5}, {"Talla": "XXL", "Cantidad_Vendida": 3, "pct": 1.9}], "Ropa Interior": [{"Talla": "L", "Cantidad_Vendida": 72, "pct": 40.4}, {"Talla": "M", "Cantidad_Vendida": 54, "pct": 30.3}, {"Talla": "XL", "Cantidad_Vendida": 42, "pct": 23.6}, {"Talla": "XXL", "Cantidad_Vendida": 10, "pct": 5.6}]};
+
+const sizeBarColors = ['#c8a96e','#7b9cff','#6edfc8','#ff9f7b','#c87bff'];
+
+function daysClass(d) {
+  if(d <= 30) return 'days-fast';
+  if(d <= 90) return 'days-mid';
+  return 'days-slow';
+}
+function daysLabel(d) {
+  if(d <= 30) return `${d}d `;
+  if(d <= 90) return `${d}d`;
+  return `${d}d`;
+}
+function segLabel(pct) {
+  if(pct >= 40) return `<span class="seg-pill seg-rapido">Alto</span>`;
+  if(pct >= 30) return `<span class="seg-pill seg-medio">Medio</span>`;
+  return `<span class="seg-pill seg-tardio">Bajo</span>`;
+}
+
+// BUILD PRIMERA LIST
+const maxClientes = Math.max(...primeraData.map(d=>d.total_clientes));
+const list = document.getElementById('primera-list');
+primeraData.forEach((d,i) => {
+  const pct = d.tasa_recompra;
+  const retColor = pct >= 40 ? '#6edfc8' : pct >= 30 ? '#c8a96e' : '#ff7b7b';
+  const isHigh = d.total_clientes > 1000;
+  const row = document.createElement('div');
+  row.className = 'cat-bar-row';
+  row.innerHTML = `
+    <div class="cat-name" title="${d.categoria}">${d.categoria}</div>
+    <div class="bar-wrap"><div class="bar-fill ${isHigh?'high':''}" style="width:${(d.total_clientes/maxClientes*100).toFixed(1)}%"></div></div>
+    <div class="bar-count">${d.total_clientes.toLocaleString('es')}</div>
+    <div class="retention-badge" style="color:${retColor}">${pct}%</div>
+  `;
+  row.onclick = () => selectCategory(d.categoria, row);
+  list.appendChild(row);
+});
+// auto-select first row
+const firstRow = list.querySelector('.cat-bar-row');
+if(firstRow) selectCategory(primeraData[0].categoria, firstRow);
+
+function selectCategory(cat, rowEl) {
+  document.querySelectorAll('.cat-bar-row').forEach(r => r.classList.remove('selected'));
+  rowEl.classList.add('selected');
+  const d = primeraData.find(x=>x.categoria===cat);
+  const flows = crossData[cat] || [];
+  const maxFlow = flows.length ? Math.max(...flows.map(f=>f.Clientes_Unicos)) : 1;
+  const avgDias = flows.length ? Math.round(flows.reduce((s,f)=>s+f.Promedio_Dias_Flujo*f.Clientes_Unicos,0)/flows.reduce((s,f)=>s+f.Clientes_Unicos,0)) : 0;
+
+  const panel = document.getElementById('detail-panel');
+  panel.innerHTML = `
+    <div class="detail-header">
+      <div>
+        <div class="detail-cat-name">${cat}</div>
+        ${segLabel(d.tasa_recompra)}
+      </div>
+      <div class="detail-stats">
+        <div class="detail-stat">
+          <div class="detail-stat-val">${d.total_clientes.toLocaleString('es')}</div>
+          <div class="detail-stat-label">1ª compradores</div>
+        </div>
+        <div class="detail-stat">
+          <div class="detail-stat-val" style="color:var(--accent3)">${d.tasa_recompra}%</div>
+          <div class="detail-stat-label">Retención</div>
+        </div>
+        <div class="detail-stat">
+          <div class="detail-stat-val">${avgDias}d</div>
+          <div class="detail-stat-label">Días medios</div>
+        </div>
+      </div>
+    </div>
+    <div class="card-title">2ª categoría más comprada</div>
+    ${flows.map((f,i) => `
+      <div class="flow-item">
+        <div class="flow-rank">${i+1}</div>
+        <div class="flow-name">${f.Segunda_Categoria}</div>
+        <div class="flow-bar-wrap"><div class="flow-bar" style="width:${(f.Clientes_Unicos/maxFlow*100).toFixed(1)}%"></div></div>
+        <div class="flow-clients">${f.Clientes_Unicos}</div>
+        <div class="flow-days ${daysClass(f.Promedio_Dias_Flujo)}">${daysLabel(f.Promedio_Dias_Flujo)}</div>
+      </div>
+    `).join('')}
+    <div style="margin-top:20px; padding-top:16px; border-top:1px solid var(--border); font-size:11px; color:var(--muted)">
+       &lt;30d · rápido &nbsp;|&nbsp; azul 31–90d · medio &nbsp;|&nbsp; rojo &gt;90d · tardío
+    </div>
+  `;
+}
+
+// BUILD RETENTION GRID
+const retGrid = document.getElementById('retention-grid');
+const sorted = [...primeraData].sort((a,b)=>b.tasa_recompra-a.tasa_recompra);
+sorted.forEach(d => {
+  const pct = d.tasa_recompra;
+  const r = 24; const circ = 2*Math.PI*r;
+  const fill = circ * pct / 100;
+  const retColor = pct >= 40 ? '#6edfc8' : pct >= 30 ? '#c8a96e' : '#ff7b7b';
+  const card = document.createElement('div');
+  card.className = 'ret-card';
+  card.innerHTML = `
+    <div class="ret-card-name">${d.categoria}</div>
+    <div class="ret-ring-wrap">
+      <div class="ret-ring">
+        <svg width="56" height="56" viewBox="0 0 56 56">
+          <circle cx="28" cy="28" r="${r}" fill="none" stroke="var(--surface2)" stroke-width="5"/>
+          <circle cx="28" cy="28" r="${r}" fill="none" stroke="${retColor}" stroke-width="5"
+            stroke-dasharray="${fill} ${circ-fill}" stroke-linecap="round"/>
+        </svg>
+        <div class="ret-pct-text" style="color:${retColor}">${pct}%</div>
+      </div>
+      <div class="ret-details">
+        <div>Total: <span>${d.total_clientes.toLocaleString('es')}</span></div>
+        <div>Recompran: <span>${d.con_recompra.toLocaleString('es')}</span></div>
+        <div>No vuelven: <span>${d.sin_recompra.toLocaleString('es')}</span></div>
+      </div>
+    </div>
+  `;
+  retGrid.appendChild(card);
+});
+
+// BUILD SIZES GRID
+const sizesGrid = document.getElementById('sizes-grid');
+const sizeCats = primeraData.map(d => d.categoria).filter(c => sizeData[c]);
+sizeCats.forEach(cat => {
+  const rows = sizeData[cat];
+  const card = document.createElement('div');
+  card.className = 'size-card';
+  card.innerHTML = `<div class="size-card-title">${cat}</div>` +
+    rows.map((r,i) => `
+      <div class="size-row">
+        <div class="size-talla">${r.Talla}</div>
+        <div class="size-bar-wrap"><div class="size-bar" style="width:${r.pct}%;background:${sizeBarColors[i%sizeBarColors.length]}"></div></div>
+        <div class="size-pct">${r.pct}%</div>
+      </div>
+    `).join('');
+  sizesGrid.appendChild(card);
+});
+
+const audienciasData = {"total": 14037, "base_segs": {"lifecycle": {"title": "Ciclo de vida", "desc": "Basada en recencia + número de compras", "palanca": "Retención", "color": "#3B8BD4", "items": [{"name": "En riesgo (1 compra, +90d)", "color": "#E24B4A", "n": 9731, "pct": 69.3, "bar": 100.0}, {"name": "Nuevo (1 compra, ≤90d)", "color": "#3B8BD4", "n": 1289, "pct": 9.2, "bar": 13.2}, {"name": "Dormido (2+ compras, 90–365d)", "color": "#BA7517", "n": 1501, "pct": 10.7, "bar": 15.4}, {"name": "Activo fiel (2+ compras, ≤90d)", "color": "#1D9E75", "n": 710, "pct": 5.1, "bar": 7.3}, {"name": "Perdido (2+ compras, +365d)", "color": "#888780", "n": 806, "pct": 5.7, "bar": 8.3}]}, "velocidad": {"title": "Velocidad de recompra", "desc": "Solo clientes que han vuelto a comprar", "palanca": "Cross-sell", "color": "#1D9E75", "items": [{"name": "Sin recompra", "color": "#888780", "n": 10797, "pct": 76.9, "bar": 100.0}, {"name": "Rápido (≤7 días)", "color": "#1D9E75", "n": 847, "pct": 6.0, "bar": 7.8}, {"name": "Medio (8–90 días)", "color": "#BA7517", "n": 1181, "pct": 8.4, "bar": 10.9}, {"name": "Tardío (91+ días)", "color": "#E24B4A", "n": 1212, "pct": 8.6, "bar": 11.2}]}, "valor": {"title": "Valor total gastado", "desc": "Terciles de gasto acumulado", "palanca": "Monetización", "color": "#BA7517", "items": [{"name": "Alto (>155€)", "color": "#E24B4A", "n": 4773, "pct": 34.0, "bar": 100.0}, {"name": "Medio (69–155€)", "color": "#BA7517", "n": 4552, "pct": 32.4, "bar": 95.4}, {"name": "Bajo (<69€)", "color": "#888780", "n": 4712, "pct": 33.6, "bar": 98.7}]}, "aov": {"title": "Ticket medio por pedido", "desc": "Terciles del gasto medio por transacción", "palanca": "Up-sell", "color": "#7F77DD", "items": [{"name": "Alto (>124€)", "color": "#7F77DD", "n": 4772, "pct": 34.0, "bar": 51.5}, {"name": "Normal (≤124€)", "color": "#AFA9EC", "n": 9265, "pct": 66.0, "bar": 100.0}]}, "descuento": {"title": "Uso de descuento", "desc": "¿Ha comprado alguna vez con código?", "palanca": "Precio", "color": "#888780", "items": [{"name": "Sin descuento (precio pleno)", "color": "#888780", "n": 13349, "pct": 95.1, "bar": 100.0}, {"name": "Sensible al precio", "color": "#D85A30", "n": 688, "pct": 4.9, "bar": 5.2}]}}, "audiences": [{"id": "A1", "name": "VIPs dormidos", "desc": "2+ compras · gasto alto · 90–365 días sin volver", "palanca": "Reactivación urgente", "color": "#E24B4A", "criterios": ["Lifecycle: Dormido", "Valor: Alto (>155€)"], "cross_sug": "Americana o novedad de su categoría", "tactica": "Email personalizado con producto complementario. Oferta con tiempo limitado. No descuento genérico — estos clientes no lo necesitaron antes.", "kpi": "Recuperar 20% en 60 días", "n": 1216, "pct": 8.7, "aov": 134, "gasto": 339, "recencia": 200, "top_cat": "Pantalones Vestir"}, {"id": "A2", "name": "Perdidos recuperables", "desc": "2+ compras · gasto medio-alto · +365 días sin comprar", "palanca": "Win-back", "color": "#D85A30", "criterios": ["Lifecycle: Perdido", "Valor: Medio o Alto"], "cross_sug": "Novedad en su categoría de entrada", "tactica": "Secuencia de 3 emails: primero sin oferta, segundo novedad de categoría de entrada, tercero incentivo si no abrió.", "kpi": "Reactivar el 8–12% de la base", "n": 797, "pct": 5.7, "aov": 102, "gasto": 234, "recencia": 487, "top_cat": "Pantalones Vestir"}, {"id": "A3", "name": "1ª compra · alto ticket sin retorno", "desc": "Una sola compra >125€ · más de 90 días sin volver", "palanca": "Secuencia 2ª compra", "color": "#BA7517", "criterios": ["Lifecycle: En riesgo", "AOV: Alto (>125€)", "1 sola compra"], "cross_sug": "Misma categoría + complementaria", "tactica": "Capacidad de gasto demostrada pero no repitieron. Comunicar misma categoría como gancho + complementaria. No descuento en el primer contacto.", "kpi": "15% de segunda compra", "n": 2220, "pct": 15.8, "aov": 199, "gasto": 199, "recencia": 341, "top_cat": "Trajes"}, {"id": "A4", "name": "Nuevos a convertir", "desc": "Primera compra hace menos de 90 días · ventana abierta", "palanca": "Onboarding / 2ª compra", "color": "#3B8BD4", "criterios": ["Lifecycle: Nuevo", "Recencia: ≤90 días", "1 sola compra"], "cross_sug": "Misma categoría como protagonista", "tactica": "El momento óptimo es ahora. Secuencia de bienvenida en los primeros 30 días. Misma categoría como protagonista, complementaria en segundo plano.", "kpi": "Convertir 25% en recompradores en 90 días", "n": 1289, "pct": 9.2, "aov": 75, "gasto": 75, "recencia": 62, "top_cat": "Pantalones Vestir"}, {"id": "A5", "name": "Nuevos · alto ticket", "desc": "Primera compra reciente con AOV >125€ · máxima prioridad", "palanca": "Fast-track fidelización", "color": "#7F77DD", "criterios": ["Lifecycle: Nuevo", "AOV: Alto (>125€)", "Recencia: ≤90 días"], "cross_sug": "Misma categoría + look completo", "tactica": "Subconjunto premium de nuevos. Atención diferenciada. El LTV potencial justifica mayor inversión por conversión.", "kpi": "30% de segunda compra en 60 días", "n": 315, "pct": 2.2, "aov": 169, "gasto": 169, "recencia": 47, "top_cat": "Trajes"}, {"id": "A6", "name": "Fieles de alto valor", "desc": "Activos en los últimos 90 días · gasto acumulado alto", "palanca": "Fidelización premium", "color": "#1D9E75", "criterios": ["Lifecycle: Activo fiel", "Valor: Alto (>155€)"], "cross_sug": "Early access a novedades", "tactica": "No necesitan reactivación — necesitan reconocimiento. Early access, trato diferencial. Sin descuentos que devalúen la relación.", "kpi": "Retener 85%+ y aumentar AOV un 10%", "n": 548, "pct": 3.9, "aov": 119, "gasto": 375, "recencia": 49, "top_cat": "Pantalones Vestir"}, {"id": "A7", "name": "Recompradores rápidos", "desc": "Segunda compra en ≤7 días · ciclo muy corto", "palanca": "Programa frecuencia", "color": "#0F6E56", "criterios": ["Days_to_2nd: ≤7 días", "2+ pedidos"], "cross_sug": "Alta frecuencia, misma + complementaria", "tactica": "Candidatos a programa de frecuencia o reposición. Comunicar con alta frecuencia. A partir de 3ª compra explorar cross-sell.", "kpi": "Aumentar frecuencia de 2 a 3+ pedidos/año", "n": 847, "pct": 6.0, "aov": 110, "gasto": 258, "recencia": 289, "top_cat": "Pantalones Vestir"}, {"id": "A8", "name": "Sensibles al precio", "desc": "Han usado descuento al menos una vez", "palanca": "Gestión márgenes", "color": "#888780", "criterios": ["Discount Amount > 0 en algún pedido"], "cross_sug": "Comunicación de valor, no de precio", "tactica": "Evitar educar en promoción. Priorizar comunicaciones de valor. Si se usa oferta, ventana corta y no repetir en <6 meses.", "kpi": "Reducir % compras con descuento del segmento", "n": 688, "pct": 4.9, "aov": 88, "gasto": 142, "recencia": 370, "top_cat": "Pantalones Vestir"}, {"id": "A9", "name": "Entrada Trajes · sin recompra", "desc": "Primera compra en Trajes · +90 días sin volver", "palanca": "Cross-sell dirigido", "color": "#534AB7", "criterios": ["1ª categoría: Trajes", "Lifecycle: En riesgo / Dormido / Perdido"], "cross_sug": "Americana o Camisa Formal (complemento natural)", "tactica": "El flujo natural de Trajes va a Americanas (~115d) y Camisas Vestir (~69d). Comunicar el complemento del traje: americana o camisa a juego.", "kpi": "Activar 15% con producto complementario", "n": 1417, "pct": 10.1, "aov": 169, "gasto": 169, "recencia": 340, "top_cat": "Trajes"}], "loyalty": {"mono_total": 941, "multi_total": 2076, "recompradores_total": 3017, "funnel": [{"pedidos": 2, "total": 1897, "pct_mono": 42.4}, {"pedidos": 3, "total": 563, "pct_mono": 18.3}, {"pedidos": 4, "total": 252, "pct_mono": 9.1}, {"pedidos": 5, "total": 113, "pct_mono": 6.2}], "cat_loyalty": [{"cat": "Pantalones Vestir", "total": 1530, "misma": 604, "pct_misma": 39.5, "top_otra": "Americanas", "pct_otra": 15.4}, {"cat": "Punto", "total": 803, "misma": 226, "pct_misma": 28.1, "top_otra": "Pantalones Vestir", "pct_otra": 13.0}, {"cat": "Camisas Casual", "total": 793, "misma": 218, "pct_misma": 27.5, "top_otra": "Pantalones Vestir", "pct_otra": 11.3}, {"cat": "Americanas", "total": 755, "misma": 180, "pct_misma": 23.8, "top_otra": "Pantalones Vestir", "pct_otra": 29.0}, {"cat": "Otros", "total": 666, "misma": 176, "pct_misma": 26.4, "top_otra": "Punto", "pct_otra": 15.9}, {"cat": "Trajes", "total": 663, "misma": 256, "pct_misma": 38.6, "top_otra": "Pantalones Vestir", "pct_otra": 14.3}, {"cat": "Polos", "total": 472, "misma": 119, "pct_misma": 25.2, "top_otra": "Pantalones Vestir", "pct_otra": 12.1}, {"cat": "Camisas Vestir", "total": 316, "misma": 68, "pct_misma": 21.5, "top_otra": "Pantalones Vestir", "pct_otra": 15.8}, {"cat": "Pantalones Casual", "total": 228, "misma": 35, "pct_misma": 15.4, "top_otra": "Pantalones Vestir", "pct_otra": 18.0}, {"cat": "Corbatas", "total": 194, "misma": 31, "pct_misma": 16.0, "top_otra": "Trajes", "pct_otra": 17.0}, {"cat": "Camisetas", "total": 171, "misma": 20, "pct_misma": 11.7, "top_otra": "Punto", "pct_otra": 16.4}, {"cat": "Calzado Vestir", "total": 150, "misma": 37, "pct_misma": 24.7, "top_otra": "Punto", "pct_otra": 14.0}], "global_pct_misma": 20.1}};
+
+
+// ---- AUDIENCIAS TAB ----
+const AD = audienciasData;
+
+function switchSubTab(id) {
+  document.querySelectorAll('.sub-tab').forEach(b=>b.classList.remove('active'));
+  document.querySelectorAll('.sub-panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('stab-'+id).classList.add('active');
+  document.getElementById('sub-'+id).classList.add('active');
+}
+
+// BASE SEGS
+const baseEl = document.getElementById('sub-base');
+const baseGrid = document.createElement('div');
+baseGrid.className = 'base-grid';
+Object.values(AD.base_segs).forEach(seg => {
+  const card = document.createElement('div');
+  card.className = 'base-card';
+  const maxN = Math.max(...seg.items.map(i=>i.n));
+  card.innerHTML = `
+    <div class="base-card-header">
+      <div>
+        <div class="base-card-title">${seg.title}</div>
+        <div class="base-card-sub">${seg.desc}</div>
+      </div>
+      <div class="palanca-pill">${seg.palanca}</div>
+    </div>
+    ${seg.items.map(i=>`
+      <div class="base-row">
+        <div class="base-dot" style="background:${i.color}"></div>
+        <div class="base-name" title="${i.name}">${i.name}</div>
+        <div class="base-bar-wrap"><div class="base-bar-fill" style="width:${i.bar}%;background:${i.color}"></div></div>
+        <div class="base-pct">${i.pct}%</div>
+        <div class="base-n">${i.n.toLocaleString('es')}</div>
+      </div>`).join('')}`;
+  baseGrid.appendChild(card);
+});
+baseEl.appendChild(baseGrid);
+
+
+
+// LEALTAD
+const loyEl = document.getElementById('sub-lealtad');
+const L = AD.loyalty;
+loyEl.innerHTML = `
+  <div class="insight-strip">
+    <strong>Conclusión clave:</strong> La misma categoría representa de media el <strong>${L.global_pct_misma}%</strong> de las segundas compras.
+    Con 2 pedidos el <strong>42%</strong> repite categoría; con 5 pedidos ya es solo el <strong>6%</strong>.
+    De los ${L.recompradores_total.toLocaleString('es')} clientes con recompra, <strong>${L.mono_total.toLocaleString('es')} (${Math.round(L.mono_total/L.recompradores_total*100)}%)</strong> nunca han salido de su categoría de entrada.
+    <br><br>
+    <strong>Recomendación:</strong> Para 1ª y 2ª comunicación usa <strong>misma categoría como protagonista + complementaria en segundo plano</strong>.
+    A partir de la 3ª compra, el cross-sell puede tomar más peso.
+  </div>
+  <div class="lealtad-grid">
+    <div class="lealtad-card">
+      <div class="card-title" style="margin-bottom:16px">A más pedidos, menos lealtad a una sola categoría</div>
+      ${L.funnel.map(f=>{
+        const colors = ['#3B8BD4','#1D9E75','#BA7517','#E24B4A'];
+        const idx = [2,3,4,5].indexOf(f.pedidos);
+        const col = colors[idx]||'#888780';
+        return `<div class="lealtad-funnel-row">
+          <div class="lf-label">${f.pedidos} pedidos</div>
+          <div class="lf-track"><div class="lf-bar" style="width:${f.pct_mono}%;background:${col}"><span style="color:#fff">${f.pct_mono>12?f.pct_mono+'%':''}</span></div></div>
+          <div class="lf-pct" style="color:${col}">${f.pct_mono}%</div>
+        </div>`;}).join('')}
+      <div style="font-size:11px;color:var(--muted);margin-top:12px">% de clientes que solo compraron en 1 categoría</div>
+    </div>
+    <div class="lealtad-card">
+      <div class="card-title" style="margin-bottom:8px">Misma vs otra categoría · 2ª compra</div>
+      <div class="lc-legend">
+        <div class="lc-leg-item"><div class="lc-leg-dot" style="background:var(--accent2)"></div>Misma cat.</div>
+        <div class="lc-leg-item"><div class="lc-leg-dot" style="background:var(--accent3)"></div>Top alternativa</div>
+        <div class="lc-leg-item"><div class="lc-leg-dot" style="background:var(--surface2)"></div>Resto</div>
+      </div>
+      ${L.cat_loyalty.map(c=>{
+        const resto = 100 - c.pct_misma - c.pct_otra;
+        return `<div class="loyalty-cat-row">
+          <div class="lc-cat" title="${c.cat}">${c.cat}</div>
+          <div class="lc-bars">
+            <div class="lc-bar-seg" style="flex:${c.pct_misma};background:var(--accent2);min-width:${c.pct_misma>0?2:0}px"></div>
+            <div class="lc-bar-seg" style="flex:${c.pct_otra};background:var(--accent3);min-width:${c.pct_otra>0?2:0}px"></div>
+            <div class="lc-bar-seg" style="flex:${Math.max(resto,0)};background:var(--surface2)"></div>
+          </div>
+          <div style="font-size:10px;color:var(--muted);width:32px;text-align:right;flex-shrink:0">${c.pct_misma}%</div>
+        </div>`;}).join('')}
+    </div>
+  </div>`;
+
+
+
+// ---- INSIGHTS TAB ----
+(function(){
+const blocks = [
+  {
+    tipo: "marketing",
+    color: "#7F77DD",
+    icon: "M",
+    titulo: "Marketing",
+    subtitulo: "Dónde invertir y a quién impactar",
+    items: [
+      {
+        tag: "Captación", tagColor: "#7F77DD",
+        titulo: "Las categorías con que captamos determinan cuánto vale el cliente",
+        body: "Americanas y Camisetas tienen las tasas de retención más altas del catálogo (31,5% y 46%). Un cliente captado por estas familias genera estadísticamente más recompras que uno captado por Trajes o Cazadoras.",
+        accion: "Crear comunicación específica de Americanas y Camisetas destacando el producto como entrada natural a la marca.",
+        urgencia: "alta"
+      },
+      {
+        tag: "Retención", tagColor: "#E24B4A",
+        titulo: "El 69% de los clientes compró una vez y lleva +90 días sin volver",
+        body: "9.731 clientes tienen una sola compra y están fuera de la ventana de activación natural. No están perdidos, pero cada mes que pasa sin impacto reduce la probabilidad de recuperación. La ventana óptima de reactivación, según los datos, es antes de los 90 días desde la primera compra.",
+        accion: "La palanca aquí no es más frecuencia sino más relevancia. Activar una comunicación 1:1 basada en la categoría de primera compra: un email que hace referencia explícita a lo que compró el cliente y le propone el complemento natural según los flujos reales de recompra. Pieza cuidada, con criterio editorial, que justifique la apertura más allá de lo que ya está viendo en remarketing.",
+        urgencia: "alta"
+      },
+      {
+        tag: "Audiencias", tagColor: "#1D9E75",
+        titulo: "Hay 2.220 clientes de alto ticket que compraron una vez y no volvieron",
+        body: "Gastaron más de 125€ en su primera compra — por encima de la media del catálogo — y llevan más de 90 días sin actividad. Su capacidad de gasto está demostrada. La mayoría entró por Trajes, cuyo complemento natural según los datos son Americanas y Camisas Vestir.",
+        accion: "Crear un segmento específico en el CRM con estos 2.220 clientes y activar una comunicación por email de estilo editorial. El email debe construir contexto alrededor del producto: cómo se lleva, qué completa, por qué tiene sentido ahora. Sin descuento en el primer contacto — no lo necesitaron para comprar la primera vez.",
+        urgencia: "alta"
+      },
+      {
+        tag: "Cross-sell", tagColor: "#BA7517",
+        titulo: "La ventana de segunda compra se cierra en los primeros 90 días",
+        body: "El 13,9% de los clientes que recompran lo hacen en los primeros 90 días. La mediana es 40 días. Esto significa que si no hay impacto en ese periodo, la probabilidad de recompra cae drásticamente. Los flujos más rápidos son Trajes→Trajes (55d), Americanas→Pantalones Vestir (70d) y Americanas→Americanas (76d).",
+        accion: "Configurar el timing de los emails post-compra según la categoría: para clientes de Trajes, el segundo contacto debería llegar antes del día 50; para Camisas Vestir, el ciclo es más largo (~136d). En todos los casos, la comunicación debe ser una pieza cuidada que presente el producto complementario con contexto y criterio: cómo se combina con lo que ya tienen, por qué tiene sentido en este momento.",
+        urgencia: "media"
+      }
+    ]
+  },
+  {
+    tipo: "ecomm",
+    color: "#1D9E75",
+    icon: "E",
+    titulo: "Ecommerce",
+    subtitulo: "Surtido, stock y experiencia de compra",
+    items: [
+      {
+        tag: "Surtido", tagColor: "#E24B4A",
+        titulo: "Pantalones Vestir y Punto están infracomprados respecto a su demanda online",
+        body: "Pantalones Vestir genera el 22,3% del revenue online con un precio medio de 64€ y es la categoría de primera compra para 1 de cada 4 clientes nuevos. Punto es la segunda categoría por revenue (10,5%) y la principal destino de cross-sell desde múltiples familias.",
+        accion: "Pantalones Vestir es el objetivo de cobertura para SS26 y Punto para OI26. El objetivo en ambos casos es mantener cobertura de stock por encima de 2 semanas de venta el mayor tiempo posible. Cualquier agotado en estas categorías impacta directamente en conversión y en la captación de nuevos clientes.",
+        urgencia: "alta"
+      },
+      {
+        tag: "Curva tallas", tagColor: "#7F77DD",
+        titulo: "El 70% de ventas en Pantalones Vestir se concentra en tallas 38, 40 y 42",
+        body: "La distribución real de ventas por talla está disponible por categoría. Si el reaprovisionamiento online no sigue esa curva, se generan agotados en las tallas más vendidas mientras quedan unidades en las extremas. Esto penaliza la conversión y eleva las necesidades de descuento para liquidar.",
+        accion: "Control semanal de la velocidad de venta por talla para solicitar restock antes de llegar a cobertura de 2 semanas.",
+        urgencia: "alta"
+      },
+      {
+        tag: "Colecciones", tagColor: "#BA7517",
+        titulo: "Las colecciones online deberían reflejar los flujos de segunda compra",
+        body: "Los datos muestran que un cliente que compra Americanas vuelve a Pantalones Vestir (219 clientes, 88d) y a Americanas (180 clientes, 76d). Si la página de producto de Americanas no sugiere Pantalones Vestir de forma prominente, se está dejando ese flujo al azar. Lo mismo aplica para Trajes→Americanas y Punto→Pantalones Vestir.",
+        accion: "Revisar la lógica de productos relacionados y la estructura de colecciones usando los flujos de cross-sell reales. La pestaña 'Flujos de compra' tiene el detalle por categoría.",
+        urgencia: "media"
+      },
+      {
+        tag: "Conversión", tagColor: "#1D9E75",
+        titulo: "Americanas tiene el mejor ratio retención/precio del catálogo",
+        body: "Con un precio medio de 130€ y una tasa de retención del 31,5%, Americanas es la categoría con mejor LTV relativo de todo el catálogo. Si se agota online, no solo se pierde la venta — se pierde la cadena de recompras que esa venta habría generado.",
+        accion: "Priorizar Americanas en la home, en las campañas de email y en el surtido destacado de la web. Y asegurar profundidad de tallas especialmente en 46, 48 y 50, que concentran el 61% de las ventas de la categoría.",
+        urgencia: "media"
+      }
+    ]
+  }
+];
+
+const urgColors = { alta: {bg:'#FCEBEB', col:'#A32D2D', dbg:'#501313', dcol:'#F7C1C1'},
+                    media: {bg:'#FAEEDA', col:'#854F0B', dbg:'#412402', dcol:'#FAC775'} };
+const dark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+
+const cont = document.getElementById('insights-content');
+blocks.forEach(b => {
+  const sec = document.createElement('div');
+  sec.style.cssText = 'margin-bottom:32px';
+  sec.innerHTML = `
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:16px;padding-bottom:12px;border-bottom:1px solid var(--border)">
+      <div style="width:32px;height:32px;border-radius:50%;background:${b.color}20;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;color:${b.color};flex-shrink:0">${b.icon}</div>
+      <div>
+        <div style="font-family:'DM Serif Display',serif;font-size:19px;color:var(--text)">${b.titulo}</div>
+        <div style="font-size:12px;color:var(--muted);margin-top:1px">${b.subtitulo}</div>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+      ${b.items.map(i => {
+        const u = urgColors[i.urgencia];
+        const ub = dark ? u.dbg : u.bg;
+        const uc = dark ? u.dcol : u.col;
+        return `<div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;overflow:hidden">
+          <div style="padding:14px 16px;border-bottom:1px solid var(--border)">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px">
+              <span style="font-size:10px;font-weight:600;padding:2px 8px;border-radius:10px;background:${i.tagColor}18;color:${i.tagColor};text-transform:uppercase;letter-spacing:.5px">${i.tag}</span>
+              <span style="font-size:10px;font-weight:600;padding:2px 8px;border-radius:10px;background:${ub};color:${uc};flex-shrink:0">${i.urgencia === 'alta' ? '● Urgente' : '○ Próximo'}</span>
+            </div>
+            <div style="font-size:13px;font-weight:600;color:var(--text);line-height:1.4;margin-bottom:8px">${i.titulo}</div>
+            <div style="font-size:12px;color:var(--muted);line-height:1.6">${i.body}</div>
+          </div>
+          <div style="padding:12px 16px;background:${b.color}08">
+            <div style="font-size:10px;font-weight:600;color:${b.color};text-transform:uppercase;letter-spacing:.5px;margin-bottom:4px">→ Acción</div>
+            <div style="font-size:12px;color:var(--text);line-height:1.5">${i.accion}</div>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>`;
+  cont.appendChild(sec);
+});
+})();
+
+function switchTab(id) {
+  document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-'+id).classList.add('active');
+  event.target.classList.add('active');
+}
+</script>
+</body>
+</html>
